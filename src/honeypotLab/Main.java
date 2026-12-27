@@ -28,5 +28,7 @@ public class Main {
             totalRecordCommands += session.getAttemptsCount();
         }
         System.out.println("Total recorded commands: " +totalRecordCommands);
+        TelemetryReport report = new TelemetryReport(sessions);
+        report.printReport();
     }
 }
