@@ -7,50 +7,75 @@ import java.util.ArrayList;
 
 public class logProcessor {
     private ArrayList<honeypotServices> services;
+    private ArrayList<attackSession> sessions;
+    private int sessionCount = 1;
 
     public logProcessor() {
         services = new ArrayList<>();
-        services.add(new sshHoneypot());  //default construtor for no fallback
+        services.add(new sshHoneypot());
         services.add(new FTPhoneypot());
         services.add(new webHoneypot());
+        sessions = new ArrayList<>();
     }
-    public logProcessor(ArrayList<honeypotServices> services){
-        if(services ==null || services.isEmpty()){
+
+    public logProcessor(ArrayList<honeypotServices> services) {
+        if (services == null || services.isEmpty()) {
             this.services = new ArrayList<>();
-            this.services.add(new sshHoneypot());  //parametrized constructor which will take commands from honeypot logs
+            this.services.add(new sshHoneypot());
             this.services.add(new FTPhoneypot());
             this.services.add(new webHoneypot());
         } else {
             this.services = services;
         }
+        this.sessions = new ArrayList<>();
     }
 
-    public void readLogs(String filepath) {
-        try (BufferedReader read = new BufferedReader(new FileReader(filepath))) {
+    public ArrayList<attackSession> processLogs(String filePath) {
+        sessions.clear();
+        sessionCount = 1;
+
+        try (BufferedReader read = new BufferedReader(new FileReader(filePath))) {
             String line;
             while ((line = read.readLine()) != null) {
                 if (line.trim().isEmpty()) {
                     continue;
                 }
+
                 String[] parts = line.split(",", 3);
                 if (parts.length < 3) {
                     continue;
                 }
+
                 String ip = parts[0].trim();
                 String protocol = parts[1].trim();
                 String rawInput = parts[2].trim();
-                System.out.println("IP: " + ip + "| Protocol: " + protocol + " | cmd: " + rawInput);
-                honeypotServices service = findServices(protocol);     //runtime dispatch (polymorphism) to get protocol service
-                if (services == null) {
+
+                honeypotServices service = findServices(protocol);
+                if (service == null) {
                     System.out.println("Unknown protocol: " + protocol);
                     continue;
                 }
+
                 int risk = service.evaluateRisk(rawInput);
-                System.out.println("IP: " + ip + " | service: " + service.getServiceName() + "Risk: " + risk);
+                attackSession session = getOrCreateActiveSession(ip, service.getServiceName());
+                if (!session.recordAttempts(rawInput, risk)) {
+                    attackSession overflowSession = createNewSession(ip, service.getServiceName());
+                    overflowSession.recordAttempts(rawInput, risk);
+                }
             }
         } catch (IOException e) {
             System.out.println("Error reading file: " + e.getMessage());
         }
+
+        return sessions;
+    }
+
+    public void readLogs(String filepath) {
+        processLogs(filepath);
+    }
+
+    public ArrayList<attackSession> getSessions() {
+        return sessions;
     }
 
     private honeypotServices findServices(String protocol) {
@@ -58,9 +83,29 @@ public class logProcessor {
             return null;
         }
         for (honeypotServices service : services) {
-            if (service.getServiceName().equalsIgnoreCase(protocol.trim()))
+            if (service.getServiceName().equalsIgnoreCase(protocol.trim())) {
                 return service;
+            }
         }
         return null;
+    }
+
+    private attackSession getOrCreateActiveSession(String ip, String serviceName) {
+        for (int i = sessions.size() - 1; i >= 0; i--) {
+            attackSession s = sessions.get(i);      //aggregate
+            if (s.getSourceIp().equals(ip)
+                    && s.getServiceId().equalsIgnoreCase(serviceName)
+                    && s.isActive()) {
+                return s;
+            }
+        }
+        return createNewSession(ip, serviceName);
+    }
+
+    private attackSession createNewSession(String ip, String serviceName) {
+        String id = "SES-" + (sessionCount++);
+        attackSession newSession = new attackSession(id, ip, serviceName);
+        sessions.add(newSession);
+        return newSession;
     }
 }

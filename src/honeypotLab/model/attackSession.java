@@ -16,7 +16,7 @@ public class attackSession {
         this.sourceIp = sourceIp;
         this.serviceId = serviceId;
         this.attempts = new ArrayList<CommandAttempts>();
-        this.active = false;
+        this.active = true;
     }
 
     //return true if command added and false whn session ful
