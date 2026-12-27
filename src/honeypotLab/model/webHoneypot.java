@@ -21,7 +21,7 @@ public class webHoneypot extends honeypotServices {
         if (req.contains("/admin") || req.contains("robots.txt")) {
             return 15;
         }
-        return super.evaluateRisk(rawInput);
+        return 10;   //base risk
     }
 
     @Override
