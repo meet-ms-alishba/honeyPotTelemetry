@@ -56,7 +56,8 @@ public class logProcessor {
                     continue;
                 }
 
-                int risk = service.evaluateRisk(rawInput);
+                RiskEvaluator evaluator = service;
+                int risk = evaluator.evaluateRisk(rawInput);
                 attackSession session = getOrCreateActiveSession(ip, service.getServiceName());
                 if (!session.recordAttempts(rawInput, risk)) {
                     attackSession overflowSession = createNewSession(ip, service.getServiceName());

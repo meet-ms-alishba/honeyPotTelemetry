@@ -1,6 +1,6 @@
 package honeypotLab.model;
 
-public abstract class honeypotServices {
+public abstract class honeypotServices implements RiskEvaluator {
     private String serviceName;
     private int defaultPort;
 
@@ -17,7 +17,6 @@ public abstract class honeypotServices {
         return defaultPort;
     }
 
-    public abstract int evaluateRisk(String rawInput);
 
     public void displayInfo() {
         System.out.println("Service: " + serviceName + " |  Port: " + defaultPort);
